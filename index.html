@@ -1,0 +1,1169 @@
+<!DOCTYPE html>
+<html xmlns="http://www.w3.org/1999/xhtml" lang="en-GB" xml:lang="en-GB">
+<head>
+  <meta charset="utf-8" />
+  <meta name="generator" content="pandoc" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, user-scalable=yes" />
+  <title>Host Identification and IcedID Malware Investigation with Wireshark</title>
+  <style>
+    html {
+      color: #1a1a1a;
+      background-color: #fdfdfd;
+    }
+    body {
+      margin: 0 auto;
+      max-width: 36em;
+      padding-left: 50px;
+      padding-right: 50px;
+      padding-top: 50px;
+      padding-bottom: 50px;
+      hyphens: auto;
+      overflow-wrap: break-word;
+      text-rendering: optimizeLegibility;
+      font-kerning: normal;
+    }
+    @media (max-width: 600px) {
+      body {
+        font-size: 0.9em;
+        padding: 12px;
+      }
+      h1 {
+        font-size: 1.8em;
+      }
+    }
+    @media print {
+      html {
+        background-color: white;
+      }
+      body {
+        background-color: transparent;
+        color: black;
+        font-size: 12pt;
+      }
+      p, h2, h3 {
+        orphans: 3;
+        widows: 3;
+      }
+      h2, h3, h4 {
+        page-break-after: avoid;
+      }
+    }
+    p {
+      margin: 1em 0;
+    }
+    a {
+      color: #1a1a1a;
+    }
+    a:visited {
+      color: #1a1a1a;
+    }
+    img {
+      max-width: 100%;
+    }
+    h1, h2, h3, h4, h5, h6 {
+      margin-top: 1.4em;
+    }
+    h5, h6 {
+      font-size: 1em;
+      font-style: italic;
+    }
+    h6 {
+      font-weight: normal;
+    }
+    ol, ul {
+      padding-left: 1.7em;
+      margin-top: 1em;
+    }
+    li > ol, li > ul {
+      margin-top: 0;
+    }
+    blockquote {
+      margin: 1em 0 1em 1.7em;
+      padding-left: 1em;
+      border-left: 2px solid #e6e6e6;
+      color: #606060;
+    }
+    code {
+      font-family: Menlo, Monaco, Consolas, 'Lucida Console', monospace;
+      font-size: 85%;
+      margin: 0;
+      hyphens: manual;
+    }
+    pre {
+      margin: 1em 0;
+      overflow: auto;
+    }
+    pre code {
+      padding: 0;
+      overflow: visible;
+      overflow-wrap: normal;
+    }
+    .sourceCode {
+     background-color: transparent;
+     overflow: visible;
+    }
+    hr {
+      background-color: #1a1a1a;
+      border: none;
+      height: 1px;
+      margin: 1em 0;
+    }
+    table {
+      margin: 1em 0;
+      border-collapse: collapse;
+      width: 100%;
+      overflow-x: auto;
+      display: block;
+      font-variant-numeric: lining-nums tabular-nums;
+    }
+    table caption {
+      margin-bottom: 0.75em;
+    }
+    tbody {
+      margin-top: 0.5em;
+      border-top: 1px solid #1a1a1a;
+      border-bottom: 1px solid #1a1a1a;
+    }
+    th {
+      border-top: 1px solid #1a1a1a;
+      padding: 0.25em 0.5em 0.25em 0.5em;
+    }
+    td {
+      padding: 0.125em 0.5em 0.25em 0.5em;
+    }
+    header {
+      margin-bottom: 4em;
+      text-align: center;
+    }
+    #TOC li {
+      list-style: none;
+    }
+    #TOC ul {
+      padding-left: 1.3em;
+    }
+    #TOC > ul {
+      padding-left: 0;
+    }
+    #TOC a:not(:hover) {
+      text-decoration: none;
+    }
+    code{white-space: pre-wrap;}
+    span.smallcaps{font-variant: small-caps;}
+    div.columns{display: flex; gap: min(4vw, 1.5em);}
+    div.column{flex: auto; overflow-x: auto;}
+    div.hanging-indent{margin-left: 1.5em; text-indent: -1.5em;}
+    /* The extra [class] is a hack that increases specificity enough to
+       override a similar rule in reveal.js */
+    ul.task-list[class]{list-style: none;}
+    ul.task-list li input[type="checkbox"] {
+      font-size: inherit;
+      width: 0.8em;
+      margin: 0 0.8em 0.2em -1.6em;
+      vertical-align: middle;
+    }
+    .display.math{display: block; text-align: center; margin: 0.5rem auto;}
+  </style>
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="description" content="Identifying devices and users with Wireshark, then investigating an IcedID and Cobalt Strike infection.">
+  <style>
+  body{font:17px/1.65 system-ui,"Segoe UI",sans-serif;color:#1d2733;background:#fff;max-width:900px;margin:0 auto;padding:40px 20px}
+  h1{font-size:2.1rem;line-height:1.2}h2{margin-top:3rem;padding-top:1rem;border-top:1px solid #d5dce3}h3{margin-top:2rem}
+  a{color:#0b5cad}code{background:#eef2f6;padding:.1em .35em;border-radius:4px;font-size:.88em;overflow-wrap:anywhere}
+  pre{background:#152231;color:#eaf1f8;padding:14px 16px;border-radius:6px;overflow-x:auto}pre code{background:none;color:inherit;padding:0}
+  table{border-collapse:collapse;max-width:100%;display:block;overflow-x:auto;margin:1rem 0}th,td{border:1px solid #d5dce3;padding:8px 12px;text-align:left;vertical-align:top}th{background:#eef2f6}
+  figure{margin:1.6rem 0}img{max-width:100%;height:auto;border:1px solid #d5dce3}figcaption{font-size:.9rem;color:#52606d;margin-top:.4rem}
+  </style>
+  <style>body{hyphens:none}header{margin-bottom:2rem}h1:not(.title){margin-top:3.5rem;font-size:1.8rem}.chip{display:inline-block;color:#fff;text-decoration:none;padding:6px 12px;border-radius:4px;margin:3px 2px;font-weight:600;font-size:.86rem;-webkit-print-color-adjust:exact}</style>
+</head>
+<body>
+<header id="title-block-header">
+<h1 class="title">Host Identification and IcedID Malware Investigation
+with Wireshark</h1>
+</header>
+<p><strong>Author:</strong> Peter Nnenyelike<br />
+<strong>Tools:</strong> Wireshark 5.0.1 on a Windows 10 virtual machine,
+CyberChef, VirusTotal<br />
+<strong>Data:</strong> six host identification captures from 2019, and
+one IcedID capture from 21 March 2022<br />
+<strong>Type:</strong> Guided university lab, MSc Cybersecurity,
+University of Hertfordshire</p>
+<p><strong><a
+href="https://peteronyeka.github.io/host-identification-and-icedid-investigation/">View
+as a web page</a></strong> | <strong><a
+href="host-identification-and-icedid-investigation-report.pdf">Read the
+full report as a PDF</a></strong></p>
+<h2 id="summary">Summary</h2>
+<p>This project has two parts. In Part 1, I worked out which device, and
+where possible which person, was behind the traffic in six captures. In
+Part 2, I used the same skills to investigate a Windows computer
+infected with IcedID.</p>
+<p>The infected computer was <code>DESKTOP-5QS3D5D</code>, used by
+<code>patrick.zimmerman</code>. It sent its own name and its user’s name
+to an attacker’s server, downloaded a file, and then contacted a control
+server every five minutes. About 56 minutes after the first request, it
+connected to a Cobalt Strike server.</p>
+<table>
+
+<thead>
+<tr class="header">
+<th>Question</th>
+<th>Answer</th>
+</tr>
+</thead>
+<tbody>
+<tr class="odd">
+<td>Infected computer</td>
+<td>DESKTOP-5QS3D5D, 10.0.19.14, MAC address 00:60:52:b7:33:0f</td>
+</tr>
+<tr class="even">
+<td>User account</td>
+<td>patrick.zimmerman, in the domain BURNINCANDLE.COM</td>
+</tr>
+<tr class="odd">
+<td>First malicious request seen</td>
+<td>21 March 2022, 20:58:11 UTC, to oceriesfornot[.]top</td>
+</tr>
+<tr class="even">
+<td>Main control server</td>
+<td>antnosience[.]com, 157.245.142.66</td>
+</tr>
+<tr class="odd">
+<td>Second tool</td>
+<td>Cobalt Strike, bupdater[.]com, 23.227.198.203, port 757</td>
+</tr>
+<tr class="even">
+<td>How the infection began</td>
+<td>Unknown. The capture does not show it</td>
+</tr>
+</tbody>
+</table>
+<p>Domain names are written with <code>[.]</code> so that nobody can
+click them by accident. This is called <strong>defanging</strong>.</p>
+<h2 id="timeline-of-the-attack">Timeline of the attack</h2>
+<p>All times are UTC.</p>
+<table>
+
+<thead>
+<tr class="header">
+<th>Time</th>
+<th>Packet</th>
+<th>Event</th>
+</tr>
+</thead>
+<tbody>
+<tr class="odd">
+<td>21 March, 20:58:11</td>
+<td>4</td>
+<td>Victim’s details sent to oceriesfornot[.]top, and a file
+downloaded</td>
+</tr>
+<tr class="even">
+<td>20:58:35</td>
+<td>502</td>
+<td>First contact with the control server antnosience[.]com</td>
+</tr>
+<tr class="odd">
+<td>20:59:38</td>
+<td>566</td>
+<td>Lookup of suncoastpinball[.]com</td>
+</tr>
+<tr class="even">
+<td>21:54:34</td>
+<td>5075</td>
+<td>Lookup of filebin[.]net, a file sharing site</td>
+</tr>
+<tr class="odd">
+<td>21:54:35</td>
+<td>5100</td>
+<td>Lookup of situla.bitbit[.]net, which then sent about 508 kB</td>
+</tr>
+<tr class="even">
+<td>21:54:43</td>
+<td>5737</td>
+<td>First connection to the Cobalt Strike server bupdater[.]com</td>
+</tr>
+<tr class="odd">
+<td>22 March, 00:20:48</td>
+<td>11197</td>
+<td>Lookup of a new control server, seaskysafe[.]com</td>
+</tr>
+<tr class="even">
+<td>00:21:24</td>
+<td>11232</td>
+<td>Lookup of a new control server, otectagain[.]top</td>
+</tr>
+<tr class="odd">
+<td>00:21:46</td>
+<td>11266</td>
+<td>Lookup of a new control server, dilimoretast[.]com</td>
+</tr>
+</tbody>
+</table>
+<figure>
+<a href="screenshots/49-icedid-timeline.png"><img src="screenshots/49-icedid-timeline.png"
+alt="The nine key packets in time order"  loading="lazy"></a>
+<figcaption aria-hidden="true">The nine key packets in time
+order</figcaption>
+</figure>
+<h1 id="part-1-identifying-devices-and-users">Part 1: Identifying
+devices and users</h1>
+<p><strong>Why this matters:</strong> an alert usually gives only an IP
+address, and that address can change. A responder needs to know which
+machine to unplug and which person to call.</p>
+<table>
+
+<thead>
+<tr class="header">
+<th>Capture</th>
+<th>IP address</th>
+<th>MAC address</th>
+<th>Device</th>
+<th>How I identified it</th>
+</tr>
+</thead>
+<tbody>
+<tr class="odd">
+<td>01</td>
+<td>172.16.1.207</td>
+<td>7c:6d:62:d2:e3:4f</td>
+<td>Rogers-iPad</td>
+<td>DHCP</td>
+</tr>
+<tr class="even">
+<td>02</td>
+<td>10.2.4.101</td>
+<td>00:01:e6:69:53:5a</td>
+<td>MARTIN-WIN-PC</td>
+<td>NBNS and DHCP</td>
+</tr>
+<tr class="odd">
+<td>03</td>
+<td>192.168.1.97</td>
+<td>00:30:67:39:1f:ab</td>
+<td>JANET-WORK-PC, Windows 7</td>
+<td>HTTP user agent and NBNS</td>
+</tr>
+<tr class="even">
+<td>04</td>
+<td>172.16.4.119</td>
+<td>00:57:c1:a9:cb:46</td>
+<td>LG phone, Android 7.1.2</td>
+<td>HTTP user agent</td>
+</tr>
+<tr class="odd">
+<td>05</td>
+<td>10.0.0.114</td>
+<td>b0:ca:68:15:e9:f2</td>
+<td>iPhone, iOS 12.1.3</td>
+<td>HTTP user agent</td>
+</tr>
+<tr class="even">
+<td>06</td>
+<td>172.16.8.201</td>
+<td>00:08:02:1c:47:ae</td>
+<td>JOHNSON-PC, used by theresa.johnson</td>
+<td>Kerberos</td>
+</tr>
+</tbody>
+</table>
+<h2 id="dhcp-a-name-given-when-joining-the-network">1. DHCP: a name
+given when joining the network</h2>
+<p><strong>What:</strong> DHCP gives a device its IP address. When a
+device asks for one, it often includes its own name.</p>
+<pre><code>dhcp</code></pre>
+<figure>
+<a href="screenshots/00-file01-opened.png"><img src="screenshots/00-file01-opened.png"
+alt="Capture 01 opened, 285 packets"  loading="lazy"></a>
+<figcaption aria-hidden="true">Capture 01 opened, 285
+packets</figcaption>
+</figure>
+<figure>
+<a href="screenshots/01-file01-dhcp-filter.png"><img src="screenshots/01-file01-dhcp-filter.png"
+alt="Five DHCP packets"  loading="lazy"></a>
+<figcaption aria-hidden="true">Five DHCP packets</figcaption>
+</figure>
+<p>I opened the request in packet 45. <strong>Option 12, Host
+Name</strong> showed <code>Rogers-iPad</code>, and the MAC address
+belongs to Apple.</p>
+<figure>
+<a href="screenshots/02-file01-rogers-ipad.png"><img src="screenshots/02-file01-rogers-ipad.png"
+alt="The host name and MAC address in packet 45"  loading="lazy"></a>
+<figcaption aria-hidden="true">The host name and MAC address in packet
+45</figcaption>
+</figure>
+<p>I then tried to show the name as a column. I chose the heading line
+by mistake, so the column showed option numbers. The name appears only
+if the value line itself is selected.</p>
+<figure>
+<a href="screenshots/03-file01-option-column.png"><img src="screenshots/03-file01-option-column.png"
+alt="The column showing option numbers instead of the name"  loading="lazy"></a>
+<figcaption aria-hidden="true">The column showing option numbers instead
+of the name</figcaption>
+</figure>
+<p>This filter goes straight to the packets that contain a name:</p>
+<pre><code>dhcp.option.hostname</code></pre>
+<figure>
+<a href="screenshots/04-file01-hostname-filter.png"><img src="screenshots/04-file01-hostname-filter.png"
+alt="Two packets that contain a host name"  loading="lazy"></a>
+<figcaption aria-hidden="true">Two packets that contain a host
+name</figcaption>
+</figure>
+<h2 id="nbns-windows-computers-announcing-their-names">2. NBNS: Windows
+computers announcing their names</h2>
+<p><strong>What:</strong> NBNS is an older Windows naming service. A
+computer uses it to register its own name on the local network.</p>
+<pre><code>nbns</code></pre>
+<figure>
+<a href="screenshots/05-file02-nbns-filter.png"><img src="screenshots/05-file02-nbns-filter.png"
+alt="27 NBNS packets in capture 02"  loading="lazy"></a>
+<figcaption aria-hidden="true">27 NBNS packets in capture
+02</figcaption>
+</figure>
+<p>Packet 5 gave me the MAC address, the IP address and the name
+<code>MARTIN-WIN-PC</code>. The record was marked as a unique name,
+which means it belongs to one computer and not to a group.</p>
+<figure>
+<a href="screenshots/06-file02-packet5-mac.png"><img src="screenshots/06-file02-packet5-mac.png"
+alt="The MAC address in packet 5"  loading="lazy"></a>
+<figcaption aria-hidden="true">The MAC address in packet 5</figcaption>
+</figure>
+<figure>
+<a href="screenshots/07-file02-packet5-ip-and-name.png"><img src="screenshots/07-file02-packet5-ip-and-name.png"
+alt="The IP address and name in packet 5"  loading="lazy"></a>
+<figcaption aria-hidden="true">The IP address and name in packet
+5</figcaption>
+</figure>
+<figure>
+<a href="screenshots/08-file02-packet5-full-record.png"><img src="screenshots/08-file02-packet5-full-record.png"
+alt="The full name record"  loading="lazy"></a>
+<figcaption aria-hidden="true">The full name record</figcaption>
+</figure>
+<figure>
+<a href="screenshots/09-file02-martin-filter.png"><img src="screenshots/09-file02-martin-filter.png"
+alt="Only the packets containing the computer’s name"  loading="lazy"></a>
+<figcaption aria-hidden="true">Only the packets containing the
+computer’s name</figcaption>
+</figure>
+<p><strong>Checking it a second way:</strong> DHCP gave the same name,
+IP address and MAC address. Two sources that agree are stronger than
+one.</p>
+<figure>
+<a href="screenshots/10-file02-dhcp-name-match.png"><img src="screenshots/10-file02-dhcp-name-match.png"
+alt="DHCP confirming the name"  loading="lazy"></a>
+<figcaption aria-hidden="true">DHCP confirming the name</figcaption>
+</figure>
+<h2 id="http-what-a-browser-says-about-itself">3. HTTP: what a browser
+says about itself</h2>
+<p><strong>What:</strong> a browser sends a <strong>user agent</strong>,
+a short text describing the browser and system. It can be faked, so it
+is a clue and not proof.</p>
+<pre><code>http.request and !(ssdp)</code></pre>
+<p><code>http.request</code> shows web requests. <code>!(ssdp)</code>
+hides messages from devices searching the local network, which use a
+similar format.</p>
+<h3 id="capture-03-a-windows-computer">Capture 03: a Windows
+computer</h3>
+<p>The user agent showed Windows NT 6.1, which is Windows 7, with 64-bit
+Chrome 72. The website was www.ucla.edu.</p>
+<figure>
+<a href="screenshots/11-file03-http-requests.png"><img src="screenshots/11-file03-http-requests.png"
+alt="41 web requests in capture 03"  loading="lazy"></a>
+<figcaption aria-hidden="true">41 web requests in capture
+03</figcaption>
+</figure>
+<figure>
+<a href="screenshots/12-file03-user-agent-stream.png"><img src="screenshots/12-file03-user-agent-stream.png"
+alt="The user agent in the conversation"  loading="lazy"></a>
+<figcaption aria-hidden="true">The user agent in the
+conversation</figcaption>
+</figure>
+<figure>
+<a href="screenshots/13-file03-mac-address.png"><img src="screenshots/13-file03-mac-address.png"
+alt="The MAC address"  loading="lazy"></a>
+<figcaption aria-hidden="true">The MAC address</figcaption>
+</figure>
+<p>NBNS then gave the computer’s name, JANET-WORK-PC.</p>
+<figure>
+<a href="screenshots/14-file03-nbns-janet.png"><img src="screenshots/14-file03-nbns-janet.png"
+alt="The name JANET-WORK-PC"  loading="lazy"></a>
+<figcaption aria-hidden="true">The name JANET-WORK-PC</figcaption>
+</figure>
+<h3 id="capture-04-an-android-phone">Capture 04: an Android phone</h3>
+<p>Packet 309 showed Android 7.1.2 and the model number LM-X210APM. The
+MAC address also belongs to LG.</p>
+<figure>
+<a href="screenshots/15-file04-http-requests.png"><img src="screenshots/15-file04-http-requests.png"
+alt="50 web requests in capture 04"  loading="lazy"></a>
+<figcaption aria-hidden="true">50 web requests in capture
+04</figcaption>
+</figure>
+<figure>
+<a href="screenshots/16-file04-android-user-agent.png"><img src="screenshots/16-file04-android-user-agent.png"
+alt="The Android user agent in packet 309"  loading="lazy"></a>
+<figcaption aria-hidden="true">The Android user agent in packet
+309</figcaption>
+</figure>
+<p>Packet 113 came from the same phone but claimed to be a Linux
+computer. It was an automatic check for an internet connection.
+<strong>One user agent is not enough to identify a device.</strong></p>
+<figure>
+<a href="screenshots/17-file04-packet113-linux-claim.png"><img src="screenshots/17-file04-packet113-linux-claim.png"
+alt="The same phone claiming to be Linux"  loading="lazy"></a>
+<figcaption aria-hidden="true">The same phone claiming to be
+Linux</figcaption>
+</figure>
+<figure>
+<a href="screenshots/18-file04-packet113-stream.png"><img src="screenshots/18-file04-packet113-stream.png"
+alt="The automatic internet check"  loading="lazy"></a>
+<figcaption aria-hidden="true">The automatic internet check</figcaption>
+</figure>
+<h3 id="capture-05-an-iphone">Capture 05: an iPhone</h3>
+<p>Packet 443 showed an iPhone running iOS 12.1.3. Packet 6 went to
+captive.apple.com, which Apple devices use to check a Wi-Fi connection.
+The two clues agree.</p>
+<figure>
+<a href="screenshots/19-file05-iphone-user-agent.png"><img src="screenshots/19-file05-iphone-user-agent.png"
+alt="The iPhone user agent"  loading="lazy"></a>
+<figcaption aria-hidden="true">The iPhone user agent</figcaption>
+</figure>
+<figure>
+<a href="screenshots/20-file05-captive-apple.png"><img src="screenshots/20-file05-captive-apple.png"
+alt="Apple’s Wi-Fi check"  loading="lazy"></a>
+<figcaption aria-hidden="true">Apple’s Wi-Fi check</figcaption>
+</figure>
+<h2 id="kerberos-who-is-logging-in">4. Kerberos: who is logging in</h2>
+<p><strong>What:</strong> Kerberos is the login system used in Windows
+domains. The field <code>CNameString</code> holds the account name.</p>
+<pre><code>kerberos.CNameString</code></pre>
+<figure>
+<a href="screenshots/21-file06-kerberos-filter.png"><img src="screenshots/21-file06-kerberos-filter.png"
+alt="27 packets with an account name"  loading="lazy"></a>
+<figcaption aria-hidden="true">27 packets with an account
+name</figcaption>
+</figure>
+<figure>
+<a href="screenshots/22-file06-realm-and-host.png"><img src="screenshots/22-file06-realm-and-host.png"
+alt="The domain and computer name in packet 24"  loading="lazy"></a>
+<figcaption aria-hidden="true">The domain and computer name in packet
+24</figcaption>
+</figure>
+<p>Computers have accounts too, and their names end in <code>$</code>.
+<code>johnson-pc$</code> is a machine and not a person.</p>
+<figure>
+<a href="screenshots/23-file06-computer-account.png"><img src="screenshots/23-file06-computer-account.png"
+alt="A computer account ending in a dollar sign"  loading="lazy"></a>
+<figcaption aria-hidden="true">A computer account ending in a dollar
+sign</figcaption>
+</figure>
+<p>This filter hides computer accounts and keeps people:</p>
+<pre><code>kerberos.CNameString and !(kerberos.CNameString contains &quot;$&quot;)</code></pre>
+<figure>
+<a href="screenshots/24-file06-user-accounts-only.png"><img src="screenshots/24-file06-user-accounts-only.png"
+alt="Eight packets with user accounts"  loading="lazy"></a>
+<figcaption aria-hidden="true">Eight packets with user
+accounts</figcaption>
+</figure>
+<figure>
+<a href="screenshots/25-file06-username-column.png"><img src="screenshots/25-file06-username-column.png"
+alt="The user name added as a column"  loading="lazy"></a>
+<figcaption aria-hidden="true">The user name added as a
+column</figcaption>
+</figure>
+<p>Packet 423 shows the user, theresa.johnson, and the computer,
+JOHNSON-PC, together.</p>
+<figure>
+<a href="screenshots/26-file06-user-and-host-together.png"><img src="screenshots/26-file06-user-and-host-together.png"
+alt="The user and the computer in one packet"  loading="lazy"></a>
+<figcaption aria-hidden="true">The user and the computer in one
+packet</figcaption>
+</figure>
+<h1 id="part-2-investigating-the-icedid-infection">Part 2: Investigating
+the IcedID infection</h1>
+<p><strong>What IcedID is:</strong> malware that began as a banking
+trojan and was later used to bring other malicious tools into a
+network.</p>
+<p><strong>Working safely:</strong> I analysed this capture in a virtual
+machine with its network disconnected. I did not extract the downloaded
+file or visit any of the domains.</p>
+<h2 id="who-is-the-victim">5. Who is the victim?</h2>
+<p><strong>How:</strong> I opened the capture and ranked the addresses
+in <strong>Statistics &gt; Endpoints</strong>. <code>10.0.19.14</code>
+was in 15,350 of 16,296 packets.</p>
+<figure>
+<a href="screenshots/27-icedid-opened-utc.png"><img src="screenshots/27-icedid-opened-utc.png"
+alt="The capture opened, starting at 20:58:11 UTC"  loading="lazy"></a>
+<figcaption aria-hidden="true">The capture opened, starting at 20:58:11
+UTC</figcaption>
+</figure>
+<figure>
+<a href="screenshots/28-icedid-endpoints.png"><img src="screenshots/28-icedid-endpoints.png"
+alt="Endpoints sorted by packets"  loading="lazy"></a>
+<figcaption aria-hidden="true">Endpoints sorted by packets</figcaption>
+</figure>
+<p>I then used the methods from Part 1.</p>
+<table>
+<thead>
+<tr class="header">
+<th>Detail</th>
+<th>Source</th>
+<th>Result</th>
+</tr>
+</thead>
+<tbody>
+<tr class="odd">
+<td>MAC address</td>
+<td>Ethernet</td>
+<td>00:60:52:b7:33:0f</td>
+</tr>
+<tr class="even">
+<td>Computer name</td>
+<td>NBNS</td>
+<td>DESKTOP-5QS3D5D</td>
+</tr>
+<tr class="odd">
+<td>User</td>
+<td>Kerberos</td>
+<td>patrick.zimmerman</td>
+</tr>
+<tr class="even">
+<td>Domain controller</td>
+<td>Kerberos</td>
+<td>10.0.19.9</td>
+</tr>
+</tbody>
+</table>
+<figure>
+<a href="screenshots/29-icedid-victim-mac.png"><img src="screenshots/29-icedid-victim-mac.png"
+alt="The victim’s MAC address"  loading="lazy"></a>
+<figcaption aria-hidden="true">The victim’s MAC address</figcaption>
+</figure>
+<figure>
+<a href="screenshots/30-icedid-hostname.png"><img src="screenshots/30-icedid-hostname.png"
+alt="The computer’s name"  loading="lazy"></a>
+<figcaption aria-hidden="true">The computer’s name</figcaption>
+</figure>
+<figure>
+<a href="screenshots/31-icedid-user.png"><img src="screenshots/31-icedid-user.png"
+alt="The user’s account name"  loading="lazy"></a>
+<figcaption aria-hidden="true">The user’s account name</figcaption>
+</figure>
+<p><strong>An error in the instructions:</strong> the lab sheet gave the
+victim’s address as 10.0.18.14. That address appears in no packets, so I
+treated it as a typing error and followed the evidence.</p>
+<figure>
+<a href="screenshots/32-icedid-sheet-ip-zero.png"><img src="screenshots/32-icedid-sheet-ip-zero.png"
+alt="The address in the lab sheet matches nothing"  loading="lazy"></a>
+<figcaption aria-hidden="true">The address in the lab sheet matches
+nothing</figcaption>
+</figure>
+<h2 id="the-first-malicious-request">6. The first malicious request</h2>
+<pre><code>http.request and !(ssdp)</code></pre>
+<p>There were 18 requests. Seventeen were Windows checking certificates.
+One was different: packet 4, to
+<strong>oceriesfornot[.]top</strong>.</p>
+<figure>
+<a href="screenshots/33-icedid-http-lencr.png"><img src="screenshots/33-icedid-http-lencr.png"
+alt="18 web requests, mostly Windows certificate checks"  loading="lazy"></a>
+<figcaption aria-hidden="true">18 web requests, mostly Windows
+certificate checks</figcaption>
+</figure>
+<p>It stood out for three reasons:</p>
+<ul>
+<li>It had no user agent, although browsers normally send one.</li>
+<li>It carried a long cookie full of coded values.</li>
+<li>It was the first web request in the capture.</li>
+</ul>
+<figure>
+<a href="screenshots/34-icedid-packet4-cookie.png"><img src="screenshots/34-icedid-packet4-cookie.png"
+alt="The request and its cookie"  loading="lazy"></a>
+<figcaption aria-hidden="true">The request and its cookie</figcaption>
+</figure>
+<p>The server replied with 393,277 bytes labelled as a gzip file, with
+the internal name Copper.txt. Elastic describes IcedID downloads that
+only pretend to be gzip files, and this fits that pattern.</p>
+<figure>
+<a href="screenshots/35-icedid-stream0-download.png"><img src="screenshots/35-icedid-stream0-download.png"
+alt="The reply and the downloaded file"  loading="lazy"></a>
+<figcaption aria-hidden="true">The reply and the downloaded
+file</figcaption>
+</figure>
+<h3 id="decoding-the-cookie">Decoding the cookie</h3>
+<p>One part of the cookie, <code>_u</code>, was written in hexadecimal.
+I decoded it with CyberChef:</p>
+<table>
+<thead>
+<tr class="header">
+<th>Part</th>
+<th>Decoded value</th>
+<th>Meaning</th>
+</tr>
+</thead>
+<tbody>
+<tr class="odd">
+<td>1</td>
+<td>DESKTOP-5QS3D5D</td>
+<td>Computer name</td>
+</tr>
+<tr class="even">
+<td>2</td>
+<td>patrick.zimmerman</td>
+<td>User name</td>
+</tr>
+<tr class="odd">
+<td>3</td>
+<td>CD2F3B9F67E3C343</td>
+<td>The malware’s ID for this victim</td>
+</tr>
+</tbody>
+</table>
+<figure>
+<a href="screenshots/36-icedid-cookie-decoded.png"><img src="screenshots/36-icedid-cookie-decoded.png"
+alt="The decoded cookie"  loading="lazy"></a>
+<figcaption aria-hidden="true">The decoded cookie</figcaption>
+</figure>
+<p>Published research by Elastic describes this same three-part layout
+in IcedID cookies. A program already running on the computer must have
+collected these details, so <strong>the infection began before this
+request</strong>. NBNS and Kerberos gave the same names, so three
+sources agree.</p>
+<h2 id="the-attackers-servers">7. The attacker’s servers</h2>
+<p><strong>What:</strong> HTTPS hides the content of a connection, but
+the name of the site is usually visible in the first message. This is
+called the <strong>SNI</strong>.</p>
+<figure>
+<a href="screenshots/37-icedid-sni-antnosience.png"><img src="screenshots/37-icedid-sni-antnosience.png"
+alt="The site name visible in packet 505"  loading="lazy"></a>
+<figcaption aria-hidden="true">The site name visible in packet
+505</figcaption>
+</figure>
+<pre><code>tls.handshake.extensions_server_name and !(tls.handshake.extensions_server_name matches &quot;(?i)(microsoft|windows|msn|live|office|bing|azure|skype|msedge|onedrive|outlook)&quot;)</code></pre>
+<p>This lists the HTTPS sites contacted and hides common Microsoft
+names. It reduced 313 packets to 253, covering eight domains.</p>
+<figure>
+<a href="screenshots/38-icedid-domains-filtered.png"><img src="screenshots/38-icedid-domains-filtered.png"
+alt="253 packets after hiding Microsoft names"  loading="lazy"></a>
+<figcaption aria-hidden="true">253 packets after hiding Microsoft
+names</figcaption>
+</figure>
+<figure>
+<a href="screenshots/39-icedid-server-name-column.png"><img src="screenshots/39-icedid-server-name-column.png"
+alt="The site name added as a column"  loading="lazy"></a>
+<figcaption aria-hidden="true">The site name added as a
+column</figcaption>
+</figure>
+<table>
+
+<thead>
+<tr class="header">
+<th>Domain</th>
+<th>Packets</th>
+<th>Address</th>
+<th>Assessment</th>
+</tr>
+</thead>
+<tbody>
+<tr class="odd">
+<td>antnosience[.]com</td>
+<td>88</td>
+<td>157.245.142.66</td>
+<td>IcedID control server</td>
+</tr>
+<tr class="even">
+<td>dilimoretast[.]com</td>
+<td>45</td>
+<td>91.193.16.181</td>
+<td>Control server, used later</td>
+</tr>
+<tr class="odd">
+<td>otectagain[.]top</td>
+<td>42</td>
+<td>157.245.142.66</td>
+<td>Control server, used later</td>
+</tr>
+<tr class="even">
+<td>seaskysafe[.]com</td>
+<td>41</td>
+<td>91.193.16.181</td>
+<td>Control server, used later</td>
+</tr>
+<tr class="odd">
+<td>bupdater[.]com</td>
+<td>30</td>
+<td>23.227.198.203</td>
+<td>Cobalt Strike</td>
+</tr>
+<tr class="even">
+<td>suncoastpinball[.]com</td>
+<td>5</td>
+<td>160.153.32.99</td>
+<td>Possibly a hacked real website, not confirmed</td>
+</tr>
+<tr class="odd">
+<td>filebin[.]net</td>
+<td>1</td>
+<td>185.47.40.36</td>
+<td>File sharing site, probably misused</td>
+</tr>
+<tr class="even">
+<td>situla.bitbit[.]net</td>
+<td>1</td>
+<td>87.238.33.8</td>
+<td>Storage that sent the file</td>
+</tr>
+</tbody>
+</table>
+<p>Four control domains used only two IP addresses. Names are easy to
+change, so a responder should look at both.</p>
+<h2 id="signs-of-malware-in-the-traffic">8. Signs of malware in the
+traffic</h2>
+<h3 id="beaconing">Beaconing</h3>
+<p><strong>What:</strong> malware often contacts its server on a timer
+to ask for orders. This is called <strong>beaconing</strong>.</p>
+<pre><code>ip.dst == 157.245.142.66 and tcp.flags.syn == 1 and tcp.flags.ack == 0</code></pre>
+<p>From 21:44 until shortly after midnight, the computer connected about
+every 301 seconds. People do not browse on an exact timer. After the new
+control servers appeared at 00:20, the connections became more frequent
+and less regular.</p>
+<figure>
+<a href="screenshots/42-icedid-beacon-5min.png"><img src="screenshots/42-icedid-beacon-5min.png"
+alt="Regular connections, about 301 seconds apart"  loading="lazy"></a>
+<figcaption aria-hidden="true">Regular connections, about 301 seconds
+apart</figcaption>
+</figure>
+<figure>
+<a href="screenshots/40-icedid-dns-antnosience.png"><img src="screenshots/40-icedid-dns-antnosience.png"
+alt="DNS lookups following the same pattern"  loading="lazy"></a>
+<figcaption aria-hidden="true">DNS lookups following the same
+pattern</figcaption>
+</figure>
+<figure>
+<a href="screenshots/41-icedid-io-graph.png"><img src="screenshots/41-icedid-io-graph.png"
+alt="Traffic over time, in five-minute steps"  loading="lazy"></a>
+<figcaption aria-hidden="true">Traffic over time, in five-minute
+steps</figcaption>
+</figure>
+<h3 id="a-fake-certificate">A fake certificate</h3>
+<p>The certificate from antnosience[.]com (packet 507) named the company
+“Internet Widgits Pty Ltd” and the site “localhost”. “Internet Widgits
+Pty Ltd” is the default text in OpenSSL, a free certificate tool. The
+issuer and the subject are identical, so the server vouched for itself.
+The certificate was created on 19 March 2022, two days before the
+attack.</p>
+<figure>
+<a href="screenshots/43-icedid-packet507-certificate.png"><img src="screenshots/43-icedid-packet507-certificate.png"
+alt="The certificate message in packet 507"  loading="lazy"></a>
+<figcaption aria-hidden="true">The certificate message in packet
+507</figcaption>
+</figure>
+<figure>
+<a href="screenshots/46-icedid-packet507-issuer-open.png"><img src="screenshots/46-icedid-packet507-issuer-open.png"
+alt="The issuer and subject of the fake certificate"  loading="lazy"></a>
+<figcaption aria-hidden="true">The issuer and subject of the fake
+certificate</figcaption>
+</figure>
+<h3 id="a-real-certificate-on-a-malicious-server">A real certificate on
+a malicious server</h3>
+<p>bupdater[.]com had a genuine Let’s Encrypt certificate. <strong>A
+padlock shows that a connection is encrypted. It does not show that the
+site is honest.</strong></p>
+<figure>
+<a href="screenshots/44-icedid-packet5744-certificate.png"><img src="screenshots/44-icedid-packet5744-certificate.png"
+alt="The bupdater certificate in packet 5744"  loading="lazy"></a>
+<figcaption aria-hidden="true">The bupdater certificate in packet
+5744</figcaption>
+</figure>
+<figure>
+<a href="screenshots/45-icedid-bupdater-stream.png"><img src="screenshots/45-icedid-bupdater-stream.png"
+alt="Let’s Encrypt visible in the conversation"  loading="lazy"></a>
+<figcaption aria-hidden="true">Let’s Encrypt visible in the
+conversation</figcaption>
+</figure>
+<h3 id="an-unusual-port">An unusual port</h3>
+<p>HTTPS normally uses port 443. bupdater[.]com used port 757. This
+traffic ran from 21:54:43 to 22:06:44, about 12 minutes.</p>
+<pre><code>tcp.port == 757</code></pre>
+<figure>
+<a href="screenshots/47-icedid-port-757.png"><img src="screenshots/47-icedid-port-757.png"
+alt="1,379 packets on port 757"  loading="lazy"></a>
+<figcaption aria-hidden="true">1,379 packets on port 757</figcaption>
+</figure>
+<h2 id="a-download-not-stolen-data">9. A download, not stolen data</h2>
+<p><strong>Why:</strong> a large transfer could mean that data was
+stolen, so I checked its direction.</p>
+<pre><code>ip.addr in {185.47.40.36, 87.238.33.8}</code></pre>
+<p>About 508 kB came in and only 17 kB went out, so this was a download.
+The Cobalt Strike connection began less than a second after this
+transfer ended. The file was probably Cobalt Strike, but the content was
+encrypted, so I cannot prove it.</p>
+<figure>
+<a href="screenshots/48-icedid-filebin-conversations.png"><img src="screenshots/48-icedid-filebin-conversations.png"
+alt="Data sent in each direction"  loading="lazy"></a>
+<figcaption aria-hidden="true">Data sent in each direction</figcaption>
+</figure>
+<h2 id="checking-the-evidence-with-other-sources">10. Checking the
+evidence with other sources</h2>
+<p>I searched for five indicators on VirusTotal on 30 December 2026.</p>
+<table>
+<thead>
+<tr class="header">
+<th>Indicator</th>
+<th>Flagged as malicious</th>
+</tr>
+</thead>
+<tbody>
+<tr class="odd">
+<td>oceriesfornot[.]top</td>
+<td>14 of 92</td>
+</tr>
+<tr class="even">
+<td>antnosience[.]com</td>
+<td>13 of 92</td>
+</tr>
+<tr class="odd">
+<td>bupdater[.]com</td>
+<td>9 of 92</td>
+</tr>
+<tr class="even">
+<td>157.245.142.66</td>
+<td>9 of 92</td>
+</tr>
+<tr class="odd">
+<td>23.227.198.203</td>
+<td>3 of 92</td>
+</tr>
+</tbody>
+</table>
+<figure>
+<a href="screenshots/50-virustotal-oceriesfornot.png"><img src="screenshots/50-virustotal-oceriesfornot.png"
+alt="VirusTotal result for oceriesfornot"  loading="lazy"></a>
+<figcaption aria-hidden="true">VirusTotal result for
+oceriesfornot</figcaption>
+</figure>
+<figure>
+<a href="screenshots/51-virustotal-antnosience-details.png"><img src="screenshots/51-virustotal-antnosience-details.png"
+alt="VirusTotal details for antnosience"  loading="lazy"></a>
+<figcaption aria-hidden="true">VirusTotal details for
+antnosience</figcaption>
+</figure>
+<figure>
+<a href="screenshots/52-virustotal-bupdater.png"><img src="screenshots/52-virustotal-bupdater.png"
+alt="VirusTotal result for bupdater"  loading="lazy"></a>
+<figcaption aria-hidden="true">VirusTotal result for
+bupdater</figcaption>
+</figure>
+<figure>
+<a href="screenshots/54-virustotal-23-227-198-203.png"><img src="screenshots/54-virustotal-23-227-198-203.png"
+alt="VirusTotal result for 23.227.198.203"  loading="lazy"></a>
+<figcaption aria-hidden="true">VirusTotal result for
+23.227.198.203</figcaption>
+</figure>
+<p>VirusTotal’s history for 157.245.142.66 lists both antnosience[.]com
+and otectagain[.]top, which confirms the link I found in Wireshark. It
+also lists unrelated sites from before and after the attack. The address
+is a rented cloud server that others have used, so any block should be
+reviewed later.</p>
+<figure>
+<a href="screenshots/53-virustotal-157-245-142-66-relations.png"><img src="screenshots/53-virustotal-157-245-142-66-relations.png"
+alt="Domains that have used 157.245.142.66"  loading="lazy"></a>
+<figcaption aria-hidden="true">Domains that have used
+157.245.142.66</figcaption>
+</figure>
+<p>Another analyst had reported bupdater[.]com as a Cobalt Strike server
+at the same address. antnosience[.]com was listed in two reports about
+Quantum ransomware. <strong>I saw no ransomware in this
+capture</strong>, but it shows where an infection like this can
+lead.</p>
+<figure>
+<a href="screenshots/56-virustotal-bupdater-community.png"><img src="screenshots/56-virustotal-bupdater-community.png"
+alt="An analyst’s report of a Cobalt Strike server"  loading="lazy"></a>
+<figcaption aria-hidden="true">An analyst’s report of a Cobalt Strike
+server</figcaption>
+</figure>
+<figure>
+<a href="screenshots/57-virustotal-antnosience-community.png"><img src="screenshots/57-virustotal-antnosience-community.png"
+alt="Reports that mention antnosience"  loading="lazy"></a>
+<figcaption aria-hidden="true">Reports that mention
+antnosience</figcaption>
+</figure>
+<h2 id="is-this-still-a-threat">11. Is this still a threat?</h2>
+<p><strong>The domains</strong>, according to VirusTotal in December
+2026:</p>
+<ul>
+<li>antnosience[.]com has moved to a different address and appears to be
+parked, meaning registered but not in real use.</li>
+<li>bupdater[.]com no longer existed when VirusTotal last checked
+it.</li>
+<li>oceriesfornot[.]top is registered, but the current registration is
+only about two years old.</li>
+</ul>
+<p><strong>IcedID itself has faded.</strong> Police disrupted it in May
+2024 during Operation Endgame. The people and methods have not
+disappeared. Proofpoint believes that the same developers probably made
+a newer malware called Latrodectus, which was targeted in May 2025.</p>
+<h2 id="mitigations">Mitigations</h2>
+<h3 id="what-i-would-do-during-this-incident">What I would do during
+this incident</h3>
+<table>
+
+<thead>
+<tr class="header">
+<th>Action</th>
+<th>Why</th>
+</tr>
+</thead>
+<tbody>
+<tr class="odd">
+<td>Disconnect DESKTOP-5QS3D5D, but do not switch it off</td>
+<td>Stops the attacker and keeps evidence in memory</td>
+</tr>
+<tr class="even">
+<td>Reset patrick.zimmerman’s password from a clean computer</td>
+<td>The account may be known to the attacker</td>
+</tr>
+<tr class="odd">
+<td>Block the domains and IP addresses, and review the IP blocks
+later</td>
+<td>Stops contact with the control servers</td>
+</tr>
+<tr class="even">
+<td>Search other computers for the same indicators</td>
+<td>The attacker may have moved further</td>
+</tr>
+<tr class="odd">
+<td>Check the domain controller’s logs</td>
+<td>It holds the keys to the whole network</td>
+</tr>
+<tr class="even">
+<td>Rebuild the computer from a clean image</td>
+<td>Hidden malware can survive a normal clean-up</td>
+</tr>
+</tbody>
+</table>
+<h3 id="advice-for-users-and-organisations">Advice for users and
+organisations</h3>
+<table>
+
+<thead>
+<tr class="header">
+<th>Action</th>
+<th>Why</th>
+</tr>
+</thead>
+<tbody>
+<tr class="odd">
+<td>Do not open attachments you are not expecting</td>
+<td>Malicious email is a common way in</td>
+</tr>
+<tr class="even">
+<td>Keep Windows and its security tools updated</td>
+<td>Known weaknesses get fixed</td>
+</tr>
+<tr class="odd">
+<td>Always use multi-factor authentication</td>
+<td>A stolen password alone is not enough</td>
+</tr>
+<tr class="even">
+<td>Make regular backups and keep a copy offline</td>
+<td>Helps recovery from ransomware</td>
+</tr>
+<tr class="odd">
+<td>Limit administrator rights</td>
+<td>Malware gets fewer powers</td>
+</tr>
+<tr class="even">
+<td>Report anything strange immediately</td>
+<td>Here, the second tool arrived in under an hour</td>
+</tr>
+</tbody>
+</table>
+<h3 id="what-a-security-team-could-detect">What a security team could
+detect</h3>
+<ul>
+<li>Connections to one address at exact, regular intervals</li>
+<li>Encrypted traffic on unusual ports, such as 757</li>
+<li>Self-signed certificates with default company names</li>
+<li>Web requests without a user agent</li>
+</ul>
+<h2 id="limits-of-this-analysis">Limits of this analysis</h2>
+<ul>
+<li>The capture does not show how the infection began.</li>
+<li>Most traffic was encrypted, so I could not see the attacker’s
+commands.</li>
+<li>I did not analyse the malware file itself.</li>
+<li>I cannot say whether data was stolen through the control
+servers.</li>
+<li>VirusTotal scores show opinions on the day I checked. A low score
+does not mean safe.</li>
+</ul>
+<h2 id="what-i-learned">What I learned</h2>
+<ul>
+<li>Identify the device and the user first. The rest of the
+investigation depends on it.</li>
+<li>One clue can mislead, so check it against a second source.</li>
+<li>Encryption hides content, but names, timing, ports and certificates
+still give malware away.</li>
+<li>Instructions can contain mistakes. The evidence decides.</li>
+</ul>
+<h2 id="references">References</h2>
+<ul>
+<li><a
+href="https://malware-traffic-analysis.net/2022/03/21/index3.html">Malware-Traffic-Analysis.net:
+the “Burnincandle” exercise, source of the IcedID capture</a></li>
+<li><a
+href="https://unit42.paloaltonetworks.com/using-wireshark-identifying-hosts-and-users/">Palo
+Alto Networks Unit 42: Identifying Hosts and Users</a></li>
+<li><a
+href="https://www.elastic.co/security-labs/icedids-network-infrastructure-is-alive-and-well">Elastic
+Security Labs: IcedID’s network infrastructure is alive and
+well</a></li>
+<li><a
+href="https://www.elastic.co/security-labs/blog/unpacking-icedid">Elastic
+Security Labs: Unpacking IcedID</a></li>
+<li><a
+href="https://www.proofpoint.com/us/blog/threat-insight/major-botnets-disrupted-global-law-enforcement-takedown">Proofpoint:
+major botnets disrupted</a></li>
+<li><a href="https://www.spamhaus.org/endgame-2">Spamhaus: Operation
+Endgame 2.0</a></li>
+</ul>
+<p><em>The capture files are not included in this repository. This was a
+guided practice exercise, not a live incident. The names in the captures
+come from the exercises.</em></p>
+<h2 id="about-the-author">About the author</h2>
+<p><strong>Peter Nnenyelike</strong> · MSc Cybersecurity (in progress,
+on track for Distinction) · MSc Computer Science · BSc Computer
+Science</p>
+<p><a class="chip" style="background:#0A66C2" href="https://peterstech.net">Portfolio:
+peterstech.net</a>
+<a class="chip" style="background:#181717" href="https://github.com/peteronyeka">GitHub:
+peteronyeka</a>
+<a class="chip" style="background:#0A66C2" href="https://www.linkedin.com/in/peter-nnenyelike-4061361a8/">LinkedIn:
+Peter Nnenyelike</a>
+<a class="chip" style="background:#D14836" href="mailto:petersangel90@gmail.com">petersangel90@gmail.com</a></p>
+<h3 id="certifications">Certifications</h3>
+<p><strong>CompTIA</strong></p>
+<p><a class="chip" style="background:#C8202F" href="https://www.credly.com/badges/72b887a5-c982-4db0-a0ef-b8b1fc4d6b34">CompTIA
+CySA+</a>
+<a class="chip" style="background:#C8202F" href="https://www.credly.com/badges/6d7ed162-2771-4b3c-9045-5e52d06c084a">CompTIA
+Security+</a>
+<a class="chip" style="background:#C8202F" href="https://www.credly.com/badges/f4c164d8-d76d-4258-a602-8d4b49615e25">CompTIA
+Network+</a>
+<a class="chip" style="background:#C8202F" href="https://www.credly.com/badges/28e81fbd-8d5a-43a0-b270-9008906f215e">CompTIA
+A+</a></p>
+<p><strong>CompTIA stackable certifications</strong></p>
+<p><a class="chip" style="background:#58595B" href="https://www.credly.com/badges/b7cec15b-e37f-4d3d-8a11-f171643cd1be">CompTIA
+CSAP</a>
+<a class="chip" style="background:#58595B" href="https://www.credly.com/badges/19bfb906-5118-43f9-a079-0f573af7f70b">CompTIA
+CSIS</a>
+<a class="chip" style="background:#58595B" href="https://www.credly.com/badges/f50c8f8a-e9f2-401a-807d-56f7c6ef1e92">CompTIA
+CIOS</a></p>
+<p><strong>Google</strong></p>
+<p><a class="chip" style="background:#4285F4" href="https://www.credly.com/badges/631779fd-2787-42aa-a5d5-505cfe86977e">Google
+Cybersecurity Professional Certificate</a></p>
+<p><strong>Cisco Networking Academy</strong></p>
+<p><a class="chip" style="background:#1BA0D7" href="https://www.credly.com/badges/f28d4b78-66fb-4dda-9051-8826fe94e48b">Cisco
+Introduction to Cybersecurity</a>
+<a class="chip" style="background:#1BA0D7" href="https://www.credly.com/badges/4eb4ef3c-4a59-4d22-b002-597666e4ab68">Cisco
+Networking Devices and Initial Configuration</a></p>
+<p><em>Click any certificate to verify it on Credly.</em></p>
+</body>
+</html>
